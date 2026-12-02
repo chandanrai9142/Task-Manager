@@ -88,6 +88,7 @@ const LoginForm = ({ redirectUrl }) => {
                 <label htmlFor='password' className="text-sm font-semibold text-slate-700 after:ml-0.5 after:text-red-500 after:content-['*']">Password</label>
                 <Input type='password' name='password' id='password' value={formData.password} placeholder='Your password' autoComplete='current-password' onChange={handleChange} />
                 {fieldError('password')}
+                <Link to='/forgot-password' className='mt-2 inline-block text-sm font-semibold text-primary hover:text-primary-dark'>Forgot password?</Link>
               </div>
             </div>
 
