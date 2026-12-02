@@ -13,16 +13,23 @@ const profileRoutes = require("./routes/profileRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 
 app.disable("x-powered-by");
+app.set("trust proxy", 1);
 app.use(helmet());
 app.use(express.json({ limit: "1mb" }));
 const allowedOrigins = (process.env.FRONTEND_URL || "http://localhost:3000,http://127.0.0.1:3000").split(",").map(origin => origin.trim());
-app.use(cors({
+const corsMiddleware = cors({
   origin: (origin, callback) => {
     const isLocalOrigin = origin && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
     if (!origin || allowedOrigins.includes(origin) || (process.env.NODE_ENV !== "production" && isLocalOrigin)) return callback(null, true);
     return callback(new Error("Origin is not allowed"));
   },
-}));
+});
+app.use((req, res, next) => {
+  const origin = req.get("origin");
+  const currentOrigin = `${req.protocol}://${req.get("host")}`;
+  if (!origin || origin === currentOrigin) return next();
+  return corsMiddleware(req, res, next);
+});
 const uploadsDir = path.resolve(__dirname, "uploads");
 fs.mkdirSync(uploadsDir, { recursive: true });
 app.use("/uploads", express.static(uploadsDir));
@@ -39,11 +46,14 @@ app.use("/api/auth", authLimiter, authRoutes);
 app.use("/api/tasks", taskRoutes);
 app.use("/api/profile", profileRoutes);
 app.use("/api/admin", adminRoutes);
+app.get("/api/health", (_req, res) => res.status(200).json({ status: true, service: "task-manager" }));
 app.use("/api", (_req, res) => res.status(404).json({ status: false, msg: "API route not found" }));
 
-if (process.env.NODE_ENV === "production") {
-  app.use(express.static(path.resolve(__dirname, "../frontend/build")));
-  app.get("*", (req, res) => res.sendFile(path.resolve(__dirname, "../frontend/build/index.html")));
+const frontendBuildDir = path.resolve(__dirname, "../frontend/build");
+const frontendIndexPath = path.join(frontendBuildDir, "index.html");
+if (fs.existsSync(frontendIndexPath)) {
+  app.use(express.static(frontendBuildDir));
+  app.get("*", (req, res) => res.sendFile(frontendIndexPath));
 }
 
 app.use((err, _req, res, _next) => {
